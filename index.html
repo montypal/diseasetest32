@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Biostats Exam: Likelihood Ratios Edition</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f7f6; color: #333; margin: 0; padding: 20px; display: flex; justify-content: center; }
+        #app-container { background: #fff; max-width: 850px; width: 100%; padding: 30px; border-radius: 10px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); position: relative; }
+        #score-tracker { position: absolute; top: 20px; right: 30px; font-size: 1.1em; font-weight: bold; color: #2c3e50; background: #eaf2f8; padding: 8px 15px; border-radius: 20px; }
+        h1 { color: #2c3e50; font-size: 1.8em; margin-bottom: 5px; }
+        .question-text { font-size: 1.15em; margin-bottom: 25px; line-height: 1.6; }
+        .options-container { display: flex; flex-direction: column; gap: 12px; }
+        .option-btn { padding: 14px 20px; font-size: 1em; background-color: #ecf0f1; border: 2px solid #bdc3c7; border-radius: 6px; cursor: pointer; text-align: left; transition: background-color 0.2s, border-color 0.2s; }
+        .option-btn:hover:not(:disabled) { background-color: #d5dbdb; }
+        .option-btn:disabled { cursor: not-allowed; }
+        .option-btn.correct { background-color: #d5f5e3; border-color: #2ecc71; color: #27ae60; }
+        .option-btn.wrong { background-color: #fadbd8; border-color: #e74c3c; color: #c0392b; }
+        #feedback-container { margin-top: 25px; padding: 20px; background-color: #fdfefe; border-left: 5px solid #3498db; display: none; line-height: 1.6; overflow-x: auto; }
+        table { border-collapse: collapse; width: 100%; margin-top: 15px; margin-bottom: 15px; background-color: white; }
+        th, td { border: 1px solid #bdc3c7; padding: 10px; text-align: center; }
+        th { background-color: #ecf0f1; font-weight: bold; }
+        .controls { margin-top: 30px; display: flex; justify-content: space-between; }
+        button.action-btn { padding: 10px 20px; font-size: 1em; border: none; border-radius: 6px; cursor: pointer; background-color: #3498db; color: white; font-weight: bold; }
+        button.action-btn:hover { background-color: #2980b9; }
+        button#end-btn { background-color: #e74c3c; }
+        button#end-btn:hover { background-color: #c0392b; }
+        #results-screen { text-align: center; display: none; }
+        #results-screen h2 { font-size: 2.5em; color: #2c3e50; }
+    </style>
+</head>
+<body>
+
+<div id="app-container">
+    <div id="score-tracker">Score: <span id="score">0</span> / <span id="total-answered">0</span></div>
+    
+    <div id="quiz-screen">
+        <h1 id="question-number">Question 1</h1>
+        <div id="question-text" class="question-text">Loading question...</div>
+        <div id="options" class="options-container"></div>
+        <div id="feedback-container"></div>
+        <div class="controls">
+            <button id="end-btn" class="action-btn" onclick="endTest()">End Test Now</button>
+            <button id="next-btn" class="action-btn" onclick="nextQuestion()" style="display: none;">Next Question &raquo;</button>
+        </div>
+    </div>
+
+    <div id="results-screen">
+        <h2>Test Complete!</h2>
+        <p class="question-text">You answered <span id="final-total">0</span> questions.</p>
+        <h3 style="font-size: 2em; color: #2ecc71;">Final Score: <span id="final-score">0</span>%</h3>
+        <button class="action-btn" onclick="location.reload()" style="margin-top: 20px;">Restart Test</button>
+    </div>
+</div>
+
+<script>
+    const questionsData = [
+        { 
+            question: `Dr. Emogen is investigating an outbreak of "Rainbow Rash" at an art convention. She develops a "Cloud-Scanner" to test attendees. She recruits 1,000 participants and determines via a gold-standard blood test that 200 of them genuinely have Rainbow Rash. When she uses the Cloud-Scanner, it flags a total of 240 people as positive. However, upon reviewing the logs, she notes that 40 of the people who actually had the rash tested completely negative. <br><br>Calculate the <strong>Sensitivity, Specificity, LR+, and LR-</strong> of the Cloud-Scanner.`, 
+            options: ["Sens: 80%, Spec: 90%, LR+: 8.0, LR-: 0.22", "Sens: 90%, Spec: 80%, LR+: 4.5, LR-: 0.13", "Sens: 75%, Spec: 85%, LR+: 5.0, LR-: 0.29", "Sens: 80%, Spec: 80%, LR+: 4.0, LR-: 0.25"], 
+            correctIndex: 0, 
+            explanation: `<strong>Correct Answer: Sens: 80%, Spec: 90%, LR+: 8.0, LR-: 0.22</strong><br><br><strong>Extracted Data:</strong><br>• Total = 1000<br>• Sick = 200 (So Healthy = 800).<br>• Test Pos = 240.<br>• False Negatives = 40.<br>• True Positives = 200 - 40 = 160.<br>• False Positives = 240 - 160 = 80.<br>• True Negatives = 800 - 80 = 720.<br><table><tr><th></th><th>Rash (+)</th><th>Rash (-)</th><th>Total</th></tr><tr><td><strong>Test (+)</strong></td><td>160</td><td>80</td><td>240</td></tr><tr><td><strong>Test (-)</strong></td><td>40</td><td>720</td><td>760</td></tr><tr style="font-weight: bold;"><td>Total</td><td>200</td><td>800</td><td>1000</td></tr></table><strong>Calculations:</strong><br>• Sensitivity = 160 / 200 = 0.80 (80%)<br>• Specificity = 720 / 800 = 0.90 (90%)<br>• LR+ = Sens / (1 - Spec) = 0.80 / 0.10 = 8.0<br>• LR- = (1 - Sens) / Spec = 0.20 / 0.90 = 0.222 (0.22)` 
+        },
+        { 
+            question: `Dr. Aria has engineered a "Bouncing-Probe" to diagnose "Jellybone Syndrome" in athletes. She tests 500 athletes, knowing that exactly 100 of them are actually suffering from Jellybone. The probe ends up returning a positive result for 130 athletes in total. When analyzing the healthy group, Dr. Aria realizes that 40 healthy athletes were falsely flagged as having the condition. <br><br>Calculate the <strong>Sensitivity, Specificity, LR+, and LR-</strong> of the Bouncing-Probe.`, 
+            options: ["Sens: 80%, Spec: 85%, LR+: 5.33, LR-: 0.24", "Sens: 90%, Spec: 90%, LR+: 9.0, LR-: 0.11", "Sens: 85%, Spec: 90%, LR+: 8.5, LR-: 0.17", "Sens: 90%, Spec: 85%, LR+: 6.0, LR-: 0.12"], 
+            correctIndex: 1, 
+            explanation: `<strong>Correct Answer: Sens: 90%, Spec: 90%, LR+: 9.0, LR-: 0.11</strong><br><br><strong>Extracted Data:</strong><br>• Total = 500<br>• Sick = 100 (So Healthy = 400).<br>• Test Pos = 130.<br>• False Positives = 40.<br>• True Positives = 130 - 40 = 90.<br>• False Negatives = 100 - 90 = 10.<br>• True Negatives = 400 - 40 = 360.<br><table><tr><th></th><th>Jellybone (+)</th><th>Jellybone (-)</th><th>Total</th></tr><tr><td><strong>Test (+)</strong></td><td>90</td><td>40</td><td>130</td></tr><tr><td><strong>Test (-)</strong></td><td>10</td><td>360</td><td>370</td></tr><tr style="font-weight: bold;"><td>Total</td><td>100</td><td>400</td><td>500</td></tr></table><strong>Calculations:</strong><br>• Sensitivity = 90 / 100 = 0.90 (90%)<br>• Specificity = 360 / 400 = 0.90 (90%)<br>• LR+ = 0.90 / 0.10 = 9.0<br>• LR- = 0.10 / 0.90 = 0.11` 
+        },
+        { 
+            question: `Dr. Allison is working at an ENT clinic testing a new "Seashell-Test" to screen for "Whispering Ear." She recruits 800 patients. Clinical history proves that 100 of these patients truly have Whispering Ear. The test yields 220 positive results overall. Dr. Allison finds that the test missed 20 patients who actually had the disease. <br><br>Calculate the <strong>Sensitivity, Specificity, LR+, and LR-</strong>.`, 
+            options: ["Sens: 90%, Spec: 75%, LR+: 3.6, LR-: 0.13", "Sens: 80%, Spec: 80%, LR+: 4.0, LR-: 0.25", "Sens: 75%, Spec: 85%, LR+: 5.0, LR-: 0.29", "Sens: 85%, Spec: 80%, LR+: 4.25, LR-: 0.19"], 
+            correctIndex: 1, 
+            explanation: `<strong>Correct Answer: Sens: 80%, Spec: 80%, LR+: 4.0, LR-: 0.25</strong><br><br><strong>Extracted Data:</strong><br>• Total = 800<br>• Sick = 100 (So Healthy = 700).<br>• Test Pos = 220.<br>• False Negatives = 20.<br>• True Positives = 100 - 20 = 80.<br>• False Positives = 220 - 80 = 140.<br>• True Negatives = 700 - 140 = 560.<br><table><tr><th></th><th>Whispering Ear (+)</th><th>Whispering Ear (-)</th><th>Total</th></tr><tr><td><strong>Test (+)</strong></td><td>80</td><td>140</td><td>220</td></tr><tr><td><strong>Test (-)</strong></td><td>20</td><td>560</td><td>580</td></tr><tr style="font-weight: bold;"><td>Total</td><td>100</td><td>700</td><td>800</td></tr></table><strong>Calculations:</strong><br>• Sensitivity = 80 / 100 = 0.80<br>• Specificity = 560 / 700 = 0.80<br>• LR+ = 0.80 / 0.20 = 4.0<br>• LR- = 0.20 / 0.80 = 0.25` 
+        },
+        { 
+            question: `Dr. Emogen attempts to diagnose a medieval condition known as "Dragon-Scale" using a newly invented "Lava-Sensor." She evaluates 1,000 citizens, 300 of whom are confirmed to have the condition. The sensor flags 310 people as positive overall. Upon closer inspection, she notes that 70 of those flagged were actually healthy citizens with dry skin. <br><br>Calculate the <strong>Sensitivity, Specificity, LR+, and LR-</strong>.`, 
+            options: ["Sens: 80%, Spec: 90%, LR+: 8.0, LR-: 0.22", "Sens: 85%, Spec: 85%, LR+: 5.67, LR-: 0.18", "Sens: 90%, Spec: 80%, LR+: 4.5, LR-: 0.13", "Sens: 75%, Spec: 90%, LR+: 7.5, LR-: 0.28"], 
+            correctIndex: 0, 
+            explanation: `<strong>Correct Answer: Sens: 80%, Spec: 90%, LR+: 8.0, LR-: 0.22</strong><br><br><strong>Extracted Data:</strong><br>• Total = 1000<br>• Sick = 300 (So Healthy = 700).<br>• Test Pos = 310.<br>• False Positives = 70.<br>• True Positives = 310 - 70 = 240.<br>• False Negatives = 300 - 240 = 60.<br>• True Negatives = 700 - 70 = 630.<br><table><tr><th></th><th>Dragon-Scale (+)</th><th>Dragon-Scale (-)</th><th>Total</th></tr><tr><td><strong>Test (+)</strong></td><td>240</td><td>70</td><td>310</td></tr><tr><td><strong>Test (-)</strong></td><td>60</td><td>630</td><td>690</td></tr><tr style="font-weight: bold;"><td>Total</td><td>300</td><td>700</td><td>1000</td></tr></table><strong>Calculations:</strong><br>• Sensitivity = 240 / 300 = 0.80<br>• Specificity = 630 / 700 = 0.90<br>• LR+ = 0.80 / 0.10 = 8.0<br>• LR- = 0.20 / 0.90 = 0.22` 
+        },
+        { 
+            question: `Dr. Aria tests 500 electricians for "Static Shock Syndrome" using a "Carpet-Slider." She knows that 100 of them genuinely have the syndrome. The test returns 110 positive results. When reviewing the data, she finds that 30 of the actually sick electricians passed the test completely and were marked negative. <br><br>Calculate the <strong>Sensitivity, Specificity, LR+, and LR-</strong> of the Carpet-Slider.`, 
+            options: ["Sens: 80%, Spec: 80%, LR+: 4.0, LR-: 0.25", "Sens: 75%, Spec: 85%, LR+: 5.0, LR-: 0.29", "Sens: 70%, Spec: 90%, LR+: 7.0, LR-: 0.33", "Sens: 90%, Spec: 70%, LR+: 3.0, LR-: 0.14"], 
+            correctIndex: 2, 
+            explanation: `<strong>Correct Answer: Sens: 70%, Spec: 90%, LR+: 7.0, LR-: 0.33</strong><br><br><strong>Extracted Data:</strong><br>• Total = 500<br>• Sick = 100 (So Healthy = 400).<br>• Test Pos = 110.<br>• False Negatives = 30.<br>• True Positives = 100 - 30 = 70.<br>• False Positives = 110 - 70 = 40.<br>• True Negatives = 400 - 40 = 360.<br><table><tr><th></th><th>Static Shock (+)</th><th>Static Shock (-)</th><th>Total</th></tr><tr><td><strong>Test (+)</strong></td><td>70</td><td>40</td><td>110</td></tr><tr><td><strong>Test (-)</strong></td><td>30</td><td>360</td><td>390</td></tr><tr style="font-weight: bold;"><td>Total</td><td>100</td><td>400</td><td>500</td></tr></table><strong>Calculations:</strong><br>• Sensitivity = 70 / 100 = 0.70<br>• Specificity = 360 / 400 = 0.90<br>• LR+ = 0.70 / 0.10 = 7.0<br>• LR- = 0.30 / 0.90 = 0.33` 
+        },
+        { 
+            question: `Dr. Allison is assessing gamers for "Pixelated Vision" using a new "Screen-Scanner." Out of 1,000 gamers tested, 200 are confirmed via optometrist to have the condition. The scanner is highly reactive, returning 270 positive results overall. She notes that only 10 gamers who actually had the condition managed to test negative. <br><br>Calculate the <strong>Sensitivity, Specificity, LR+, and LR-</strong>.`, 
+            options: ["Sens: 95%, Spec: 90%, LR+: 9.5, LR-: 0.056", "Sens: 90%, Spec: 95%, LR+: 18.0, LR-: 0.11", "Sens: 85%, Spec: 85%, LR+: 5.67, LR-: 0.18", "Sens: 95%, Spec: 80%, LR+: 4.75, LR-: 0.063"], 
+            correctIndex: 0, 
+            explanation: `<strong>Correct Answer: Sens: 95%, Spec: 90%, LR+: 9.5, LR-: 0.056</strong><br><br><strong>Extracted Data:</strong><br>• Total = 1000<br>• Sick = 200 (So Healthy = 800).<br>• Test Pos = 270.<br>• False Negatives = 10.<br>• True Positives = 200 - 10 = 190.<br>• False Positives = 270 - 190 = 80.<br>• True Negatives = 800 - 80 = 720.<br><table><tr><th></th><th>Pixel Vision (+)</th><th>Pixel Vision (-)</th><th>Total</th></tr><tr><td><strong>Test (+)</strong></td><td>190</td><td>80</td><td>270</td></tr><tr><td><strong>Test (-)</strong></td><td>10</td><td>720</td><td>730</td></tr><tr style="font-weight: bold;"><td>Total</td><td>200</td><td>800</td><td>1000</td></tr></table><strong>Calculations:</strong><br>• Sensitivity = 190 / 200 = 0.95<br>• Specificity = 720 / 800 = 0.90<br>• LR+ = 0.95 / 0.10 = 9.5<br>• LR- = 0.05 / 0.90 = 0.056` 
+        },
+        { 
+            question: `Dr. Emogen evaluates a "Sweets-Test" for diagnosing "Gummy Smile" syndrome. She tests 600 participants, knowing that 100 of them genuinely have the syndrome. The test returns 180 positive results. When she reviews the false alarms, she finds that 100 perfectly healthy people were flagged as having Gummy Smile. <br><br>Calculate the <strong>Sensitivity, Specificity, LR+, and LR-</strong>.`, 
+            options: ["Sens: 70%, Spec: 85%, LR+: 4.67, LR-: 0.35", "Sens: 80%, Spec: 80%, LR+: 4.0, LR-: 0.25", "Sens: 90%, Spec: 75%, LR+: 3.6, LR-: 0.13", "Sens: 80%, Spec: 90%, LR+: 8.0, LR-: 0.22"], 
+            correctIndex: 1, 
+            explanation: `<strong>Correct Answer: Sens: 80%, Spec: 80%, LR+: 4.0, LR-: 0.25</strong><br><br><strong>Extracted Data:</strong><br>• Total = 600<br>• Sick = 100 (So Healthy = 500).<br>• Test Pos = 180.<br>• False Positives = 100.<br>• True Positives = 180 - 100 = 80.<br>• False Negatives = 100 - 80 = 20.<br>• True Negatives = 500 - 100 = 400.<br><table><tr><th></th><th>Gummy Smile (+)</th><th>Gummy Smile (-)</th><th>Total</th></tr><tr><td><strong>Test (+)</strong></td><td>80</td><td>100</td><td>180</td></tr><tr><td><strong>Test (-)</strong></td><td>20</td><td>400</td><td>420</td></tr><tr style="font-weight: bold;"><td>Total</td><td>100</td><td>500</td><td>600</td></tr></table><strong>Calculations:</strong><br>• Sensitivity = 80 / 100 = 0.80<br>• Specificity = 400 / 500 = 0.80<br>• LR+ = 0.80 / 0.20 = 4.0<br>• LR- = 0.20 / 0.80 = 0.25` 
+        },
+        { 
+            question: `Dr. Aria uses a "Moon-Ray" scanner on 1,000 citizens to detect "Werewolf Whiskers". Biopsies confirm that 400 citizens actually have the whiskers. The Moon-Ray flags 420 people as positive. However, she notes that 40 of the people who actually had the whiskers were entirely missed by the scanner. <br><br>Calculate the <strong>Sensitivity, Specificity, LR+, and LR-</strong>.`, 
+            options: ["Sens: 85%, Spec: 85%, LR+: 5.67, LR-: 0.18", "Sens: 90%, Spec: 80%, LR+: 4.5, LR-: 0.13", "Sens: 90%, Spec: 90%, LR+: 9.0, LR-: 0.11", "Sens: 80%, Spec: 90%, LR+: 8.0, LR-: 0.22"], 
+            correctIndex: 2, 
+            explanation: `<strong>Correct Answer: Sens: 90%, Spec: 90%, LR+: 9.0, LR-: 0.11</strong><br><br><strong>Extracted Data:</strong><br>• Total = 1000<br>• Sick = 400 (So Healthy = 600).<br>• Test Pos = 420.<br>• False Negatives = 40.<br>• True Positives = 400 - 40 = 360.<br>• False Positives = 420 - 360 = 60.<br>• True Negatives = 600 - 60 = 540.<br><table><tr><th></th><th>Whiskers (+)</th><th>Whiskers (-)</th><th>Total</th></tr><tr><td><strong>Test (+)</strong></td><td>360</td><td>60</td><td>420</td></tr><tr><td><strong>Test (-)</strong></td><td>40</td><td>540</td><td>580</td></tr><tr style="font-weight: bold;"><td>Total</td><td>400</td><td>600</td><td>1000</td></tr></table><strong>Calculations:</strong><br>• Sensitivity = 360 / 400 = 0.90<br>• Specificity = 540 / 600 = 0.90<br>• LR+ = 0.90 / 0.10 = 9.0<br>• LR- = 0.10 / 0.90 = 0.11` 
+        },
+        { 
+            question: `Dr. Allison is testing an "Iron-Detector" to diagnose "Magnet-Fingers" in 800 metalworkers. She knows that 200 of them genuinely have the condition. The detector flags 210 workers as positive. When Dr. Allison reviews the data, she finds that 60 healthy workers had false-positive results because they were carrying loose change. <br><br>Calculate the <strong>Sensitivity, Specificity, LR+, and LR-</strong>.`, 
+            options: ["Sens: 75%, Spec: 90%, LR+: 7.5, LR-: 0.28", "Sens: 80%, Spec: 85%, LR+: 5.33, LR-: 0.24", "Sens: 85%, Spec: 80%, LR+: 4.25, LR-: 0.19", "Sens: 70%, Spec: 95%, LR+: 14.0, LR-: 0.32"], 
+            correctIndex: 0, 
+            explanation: `<strong>Correct Answer: Sens: 75%, Spec: 90%, LR+: 7.5, LR-: 0.28</strong><br><br><strong>Extracted Data:</strong><br>• Total = 800<br>• Sick = 200 (So Healthy = 600).<br>• Test Pos = 210.<br>• False Positives = 60.<br>• True Positives = 210 - 60 = 150.<br>• False Negatives = 200 - 150 = 50.<br>• True Negatives = 600 - 60 = 540.<br><table><tr><th></th><th>Magnet-Fingers (+)</th><th>Magnet-Fingers (-)</th><th>Total</th></tr><tr><td><strong>Test (+)</strong></td><td>150</td><td>60</td><td>210</td></tr><tr><td><strong>Test (-)</strong></td><td>50</td><td>540</td><td>590</td></tr><tr style="font-weight: bold;"><td>Total</td><td>200</td><td>600</td><td>800</td></tr></table><strong>Calculations:</strong><br>• Sensitivity = 150 / 200 = 0.75<br>• Specificity = 540 / 600 = 0.90<br>• LR+ = 0.75 / 0.10 = 7.5<br>• LR- = 0.25 / 0.90 = 0.277` 
+        },
+        { 
+            question: `Dr. Emogen attempts to diagnose "Balloon-Head Syndrome" using a "Helium-Gauge." She tests 1,000 festival-goers, 100 of whom actually have the condition. The gauge flags 180 people as positive. Dr. Emogen realizes that the test completely missed 10 people who genuinely had Balloon-Head. <br><br>Calculate the <strong>Sensitivity, Specificity, LR+, and LR-</strong>.`, 
+            options: ["Sens: 90%, Spec: 80%, LR+: 4.5, LR-: 0.13", "Sens: 85%, Spec: 90%, LR+: 8.5, LR-: 0.17", "Sens: 90%, Spec: 90%, LR+: 9.0, LR-: 0.11", "Sens: 80%, Spec: 90%, LR+: 8.0, LR-: 0.22"], 
+            correctIndex: 2, 
+            explanation: `<strong>Correct Answer: Sens: 90%, Spec: 90%, LR+: 9.0, LR-: 0.11</strong><br><br><strong>Extracted Data:</strong><br>• Total = 1000<br>• Sick = 100 (So Healthy = 900).<br>• Test Pos = 180.<br>• False Negatives = 10.<br>• True Positives = 100 - 10 = 90.<br>• False Positives = 180 - 90 = 90.<br>• True Negatives = 900 - 90 = 810.<br><table><tr><th></th><th>Balloon-Head (+)</th><th>Balloon-Head (-)</th><th>Total</th></tr><tr><td><strong>Test (+)</strong></td><td>90</td><td>90</td><td>180</td></tr><tr><td><strong>Test (-)</strong></td><td>10</td><td>810</td><td>820</td></tr><tr style="font-weight: bold;"><td>Total</td><td>100</td><td>900</td><td>1000</td></tr></table><strong>Calculations:</strong><br>• Sensitivity = 90 / 100 = 0.90<br>• Specificity = 810 / 900 = 0.90<br>• LR+ = 0.90 / 0.10 = 9.0<br>• LR- = 0.10 / 0.90 = 0.11` 
+        },
+        { 
+            question: `Dr. Aria uses a "Brain-Scan" to screen 500 citizens for the "Zombie-Shuffle." Clinical follow-up confirms that 50 of the citizens actually have the condition. The scan returns 85 positive results overall. However, Dr. Aria finds that 10 citizens who had the Zombie-Shuffle tested negative. <br><br>Calculate the <strong>Sensitivity, Specificity, LR+, and LR-</strong> of the Brain-Scan.`, 
+            options: ["Sens: 80%, Spec: 90%, LR+: 8.0, LR-: 0.22", "Sens: 85%, Spec: 85%, LR+: 5.67, LR-: 0.18", "Sens: 90%, Spec: 80%, LR+: 4.5, LR-: 0.13", "Sens: 75%, Spec: 90%, LR+: 7.5, LR-: 0.28"], 
+            correctIndex: 0, 
+            explanation: `<strong>Correct Answer: Sens: 80%, Spec: 90%, LR+: 8.0, LR-: 0.22</strong><br><br><strong>Extracted Data:</strong><br>• Total = 500<br>• Sick = 50 (So Healthy = 450).<br>• Test Pos = 85.<br>• False Negatives = 10.<br>• True Positives = 50 - 10 = 40.<br>• False Positives = 85 - 40 = 45.<br>• True Negatives = 450 - 45 = 405.<br><table><tr><th></th><th>Zombie-Shuffle (+)</th><th>Zombie-Shuffle (-)</th><th>Total</th></tr><tr><td><strong>Test (+)</strong></td><td>40</td><td>45</td><td>85</td></tr><tr><td><strong>Test (-)</strong></td><td>10</td><td>405</td><td>415</td></tr><tr style="font-weight: bold;"><td>Total</td><td>50</td><td>450</td><td>500</td></tr></table><strong>Calculations:</strong><br>• Sensitivity = 40 / 50 = 0.80<br>• Specificity = 405 / 450 = 0.90<br>• LR+ = 0.80 / 0.10 = 8.0<br>• LR- = 0.20 / 0.90 = 0.22` 
+        },
+        { 
+            question: `Dr. Allison tests a new "Soda-Sensor" to detect "Hiccup-Mania" in 1,000 moviegoers. She knows that 300 of them genuinely have the condition. The sensor flags 410 people as positive. When Dr. Allison reviews the data, she finds that 140 healthy moviegoers had false-positive results. <br><br>Calculate the <strong>Sensitivity, Specificity, LR+, and LR-</strong>.`, 
+            options: ["Sens: 80%, Spec: 85%, LR+: 5.33, LR-: 0.24", "Sens: 90%, Spec: 80%, LR+: 4.5, LR-: 0.13", "Sens: 85%, Spec: 80%, LR+: 4.25, LR-: 0.19", "Sens: 95%, Spec: 75%, LR+: 3.8, LR-: 0.067"], 
+            correctIndex: 1, 
+            explanation: `<strong>Correct Answer: Sens: 90%, Spec: 80%, LR+: 4.5, LR-: 0.13</strong><br><br><strong>Extracted Data:</strong><br>• Total = 1000<br>• Sick = 300 (So Healthy = 700).<br>• Test Pos = 410.<br>• False Positives = 140.<br>• True Positives = 410 - 140 = 270.<br>• False Negatives = 300 - 270 = 30.<br>• True Negatives = 700 - 140 = 560.<br><table><tr><th></th><th>Hiccup-Mania (+)</th><th>Hiccup-Mania (-)</th><th>Total</th></tr><tr><td><strong>Test (+)</strong></td><td>270</td><td>140</td><td>410</td></tr><tr><td><strong>Test (-)</strong></td><td>30</td><td>560</td><td>590</td></tr><tr style="font-weight: bold;"><td>Total</td><td>300</td><td>700</td><td>1000</td></tr></table><strong>Calculations:</strong><br>• Sensitivity = 270 / 300 = 0.90<br>• Specificity = 560 / 700 = 0.80<br>• LR+ = 0.90 / 0.20 = 4.5<br>• LR- = 0.10 / 0.80 = 0.125` 
+        },
+        { 
+            question: `Dr. Emogen attempts to diagnose "Disco-Fever" using a "Boogie-Meter." She tests 800 dancers, 100 of whom actually have the fever. The meter flags 155 dancers as positive. Dr. Emogen realizes that the test missed 15 dancers who genuinely had Disco-Fever. <br><br>Calculate the <strong>Sensitivity, Specificity, LR+, and LR-</strong>.`, 
+            options: ["Sens: 80%, Spec: 90%, LR+: 8.0, LR-: 0.22", "Sens: 90%, Spec: 85%, LR+: 6.0, LR-: 0.12", "Sens: 85%, Spec: 90%, LR+: 8.5, LR-: 0.17", "Sens: 75%, Spec: 85%, LR+: 5.0, LR-: 0.29"], 
+            correctIndex: 2, 
+            explanation: `<strong>Correct Answer: Sens: 85%, Spec: 90%, LR+: 8.5, LR-: 0.17</strong><br><br><strong>Extracted Data:</strong><br>• Total = 800<br>• Sick = 100 (So Healthy = 700).<br>• Test Pos = 155.<br>• False Negatives = 15.<br>• True Positives = 100 - 15 = 85.<br>• False Positives = 155 - 85 = 70.<br>• True Negatives = 700 - 70 = 630.<br><table><tr><th></th><th>Disco-Fever (+)</th><th>Disco-Fever (-)</th><th>Total</th></tr><tr><td><strong>Test (+)</strong></td><td>85</td><td>70</td><td>155</td></tr><tr><td><strong>Test (-)</strong></td><td>15</td><td>630</td><td>645</td></tr><tr style="font-weight: bold;"><td>Total</td><td>100</td><td>700</td><td>800</td></tr></table><strong>Calculations:</strong><br>• Sensitivity = 85 / 100 = 0.85<br>• Specificity = 630 / 700 = 0.90<br>• LR+ = 0.85 / 0.10 = 8.5<br>• LR- = 0.15 / 0.90 = 0.166` 
+        },
+        { 
+            question: `Dr. Aria uses a "Salsa-Probe" to screen 1,000 festival attendees for "Taco-Sweats." Clinical history confirms that 250 of the attendees actually have the condition. The probe returns 350 positive results overall. However, Dr. Aria finds that 50 attendees who had Taco-Sweats tested negative. <br><br>Calculate the <strong>Sensitivity, Specificity, LR+, and LR-</strong> of the Salsa-Probe.`, 
+            options: ["Sens: 80%, Spec: 80%, LR+: 4.0, LR-: 0.25", "Sens: 85%, Spec: 75%, LR+: 3.4, LR-: 0.20", "Sens: 75%, Spec: 85%, LR+: 5.0, LR-: 0.29", "Sens: 90%, Spec: 80%, LR+: 4.5, LR-: 0.13"], 
+            correctIndex: 0, 
+            explanation: `<strong>Correct Answer: Sens: 80%, Spec: 80%, LR+: 4.0, LR-: 0.25</strong><br><br><strong>Extracted Data:</strong><br>• Total = 1000<br>• Sick = 250 (So Healthy = 750).<br>• Test Pos = 350.<br>• False Negatives = 50.<br>• True Positives = 250 - 50 = 200.<br>• False Positives = 350 - 200 = 150.<br>• True Negatives = 750 - 150 = 600.<br><table><tr><th></th><th>Taco-Sweats (+)</th><th>Taco-Sweats (-)</th><th>Total</th></tr><tr><td><strong>Test (+)</strong></td><td>200</td><td>150</td><td>350</td></tr><tr><td><strong>Test (-)</strong></td><td>50</td><td>600</td><td>650</td></tr><tr style="font-weight: bold;"><td>Total</td><td>250</td><td>750</td><td>1000</td></tr></table><strong>Calculations:</strong><br>• Sensitivity = 200 / 250 = 0.80<br>• Specificity = 600 / 750 = 0.80<br>• LR+ = 0.80 / 0.20 = 4.0<br>• LR- = 0.20 / 0.80 = 0.25` 
+        },
+        { 
+            question: `Dr. Allison tests a new "Sparkle-Probe" to detect "Glitter-Lung" in 600 craft-store workers. She knows that 150 of them genuinely have the condition. The probe flags 180 people as positive. When Dr. Allison reviews the data, she finds that 45 healthy workers had false-positive results. <br><br>Calculate the <strong>Sensitivity, Specificity, LR+, and LR-</strong>.`, 
+            options: ["Sens: 85%, Spec: 85%, LR+: 5.67, LR-: 0.18", "Sens: 90%, Spec: 90%, LR+: 9.0, LR-: 0.11", "Sens: 80%, Spec: 90%, LR+: 8.0, LR-: 0.22", "Sens: 95%, Spec: 85%, LR+: 6.33, LR-: 0.059"], 
+            correctIndex: 1, 
+            explanation: `<strong>Correct Answer: Sens: 90%, Spec: 90%, LR+: 9.0, LR-: 0.11</strong><br><br><strong>Extracted Data:</strong><br>• Total = 600<br>• Sick = 150 (So Healthy = 450).<br>• Test Pos = 180.<br>• False Positives = 45.<br>• True Positives = 180 - 45 = 135.<br>• False Negatives = 150 - 135 = 15.<br>• True Negatives = 450 - 45 = 405.<br><table><tr><th></th><th>Glitter-Lung (+)</th><th>Glitter-Lung (-)</th><th>Total</th></tr><tr><td><strong>Test (+)</strong></td><td>135</td><td>45</td><td>180</td></tr><tr><td><strong>Test (-)</strong></td><td>15</td><td>405</td><td>420</td></tr><tr style="font-weight: bold;"><td>Total</td><td>150</td><td>450</td><td>600</td></tr></table><strong>Calculations:</strong><br>• Sensitivity = 135 / 150 = 0.90<br>• Specificity = 405 / 450 = 0.90<br>• LR+ = 0.90 / 0.10 = 9.0<br>• LR- = 0.10 / 0.90 = 0.11` 
+        },
+        { 
+            question: `Dr. Emogen attempts to diagnose "Pirate-Pegleg" using a "Wood-Scanner." She tests 1,000 sailors, 200 of whom actually have the condition. The scanner flags 220 sailors as positive. Dr. Emogen realizes that the test missed 60 sailors who genuinely had Pirate-Pegleg. <br><br>Calculate the <strong>Sensitivity, Specificity, LR+, and LR-</strong>.`, 
+            options: ["Sens: 70%, Spec: 90%, LR+: 7.0, LR-: 0.33", "Sens: 80%, Spec: 85%, LR+: 5.33, LR-: 0.24", "Sens: 75%, Spec: 90%, LR+: 7.5, LR-: 0.28", "Sens: 60%, Spec: 95%, LR+: 12.0, LR-: 0.42"], 
+            correctIndex: 0, 
+            explanation: `<strong>Correct Answer: Sens: 70%, Spec: 90%, LR+: 7.0, LR-: 0.33</strong><br><br><strong>Extracted Data:</strong><br>• Total = 1000<br>• Sick = 200 (So Healthy = 800).<br>• Test Pos = 220.<br>• False Negatives = 60.<br>• True Positives = 200 - 60 = 140.<br>• False Positives = 220 - 140 = 80.<br>• True Negatives = 800 - 80 = 720.<br><table><tr><th></th><th>Pirate-Pegleg (+)</th><th>Pirate-Pegleg (-)</th><th>Total</th></tr><tr><td><strong>Test (+)</strong></td><td>140</td><td>80</td><td>220</td></tr><tr><td><strong>Test (-)</strong></td><td>60</td><td>720</td><td>780</td></tr><tr style="font-weight: bold;"><td>Total</td><td>200</td><td>800</td><td>1000</td></tr></table><strong>Calculations:</strong><br>• Sensitivity = 140 / 200 = 0.70<br>• Specificity = 720 / 800 = 0.90<br>• LR+ = 0.70 / 0.10 = 7.0<br>• LR- = 0.30 / 0.90 = 0.33` 
+        },
+        { 
+            question: `Dr. Aria uses an "Ocean-Sonar" to screen 800 tourists for "Mermaid-Tail." Clinical history confirms that 200 of the tourists actually have the condition. The sonar returns 250 positive results overall. However, Dr. Aria finds that 10 tourists who had Mermaid-Tail tested negative. <br><br>Calculate the <strong>Sensitivity, Specificity, LR+, and LR-</strong> of the Ocean-Sonar.`, 
+            options: ["Sens: 90%, Spec: 85%, LR+: 6.0, LR-: 0.12", "Sens: 95%, Spec: 90%, LR+: 9.5, LR-: 0.056", "Sens: 85%, Spec: 90%, LR+: 8.5, LR-: 0.17", "Sens: 95%, Spec: 85%, LR+: 6.33, LR-: 0.059"], 
+            correctIndex: 1, 
+            explanation: `<strong>Correct Answer: Sens: 95%, Spec: 90%, LR+: 9.5, LR-: 0.056</strong><br><br><strong>Extracted Data:</strong><br>• Total = 800<br>• Sick = 200 (So Healthy = 600).<br>• Test Pos = 250.<br>• False Negatives = 10.<br>• True Positives = 200 - 10 = 190.<br>• False Positives = 250 - 190 = 60.<br>• True Negatives = 600 - 60 = 540.<br><table><tr><th></th><th>Mermaid-Tail (+)</th><th>Mermaid-Tail (-)</th><th>Total</th></tr><tr><td><strong>Test (+)</strong></td><td>190</td><td>60</td><td>250</td></tr><tr><td><strong>Test (-)</strong></td><td>10</td><td>540</td><td>550</td></tr><tr style="font-weight: bold;"><td>Total</td><td>200</td><td>600</td><td>800</td></tr></table><strong>Calculations:</strong><br>• Sensitivity = 190 / 200 = 0.95<br>• Specificity = 540 / 600 = 0.90<br>• LR+ = 0.95 / 0.10 = 9.5<br>• LR- = 0.05 / 0.90 = 0.056` 
+        },
+        { 
+            question: `Dr. Allison tests a new "Toadstool-Lens" to detect "Gnome-Hat" in 500 forest hikers. She knows that 100 of them genuinely have the condition. The lens flags 160 people as positive. When Dr. Allison reviews the data, she finds that 80 healthy hikers had false-positive results. <br><br>Calculate the <strong>Sensitivity, Specificity, LR+, and LR-</strong>.`, 
+            options: ["Sens: 75%, Spec: 85%, LR+: 5.0, LR-: 0.29", "Sens: 85%, Spec: 80%, LR+: 4.25, LR-: 0.19", "Sens: 80%, Spec: 80%, LR+: 4.0, LR-: 0.25", "Sens: 90%, Spec: 75%, LR+: 3.6, LR-: 0.13"], 
+            correctIndex: 2, 
+            explanation: `<strong>Correct Answer: Sens: 80%, Spec: 80%, LR+: 4.0, LR-: 0.25</strong><br><br><strong>Extracted Data:</strong><br>• Total = 500<br>• Sick = 100 (So Healthy = 400).<br>• Test Pos = 160.<br>• False Positives = 80.<br>• True Positives = 160 - 80 = 80.<br>• False Negatives = 100 - 80 = 20.<br>• True Negatives = 400 - 80 = 320.<br><table><tr><th></th><th>Gnome-Hat (+)</th><th>Gnome-Hat (-)</th><th>Total</th></tr><tr><td><strong>Test (+)</strong></td><td>80</td><td>80</td><td>160</td></tr><tr><td><strong>Test (-)</strong></td><td>20</td><td>320</td><td>340</td></tr><tr style="font-weight: bold;"><td>Total</td><td>100</td><td>400</td><td>500</td></tr></table><strong>Calculations:</strong><br>• Sensitivity = 80 / 100 = 0.80<br>• Specificity = 320 / 400 = 0.80<br>• LR+ = 0.80 / 0.20 = 4.0<br>• LR- = 0.20 / 0.80 = 0.25` 
+        },
+        { 
+            question: `Dr. Emogen attempts to diagnose "Robot-Voice" using a "Chip-Scanner." She tests 1,000 tech employees, 100 of whom actually have the condition. The scanner flags 189 employees as positive. Dr. Emogen realizes that the test only missed 1 employee who genuinely had Robot-Voice. <br><br>Calculate the <strong>Sensitivity, Specificity, LR+, and LR-</strong>.`, 
+            options: ["Sens: 99%, Spec: 90%, LR+: 9.9, LR-: 0.011", "Sens: 95%, Spec: 95%, LR+: 19.0, LR-: 0.05", "Sens: 99%, Spec: 85%, LR+: 6.6, LR-: 0.012", "Sens: 90%, Spec: 99%, LR+: 90.0, LR-: 0.10"], 
+            correctIndex: 0, 
+            explanation: `<strong>Correct Answer: Sens: 99%, Spec: 90%, LR+: 9.9, LR-: 0.011</strong><br><br><strong>Extracted Data:</strong><br>• Total = 1000<br>• Sick = 100 (So Healthy = 900).<br>• Test Pos = 189.<br>• False Negatives = 1.<br>• True Positives = 100 - 1 = 99.<br>• False Positives = 189 - 99 = 90.<br>• True Negatives = 900 - 90 = 810.<br><table><tr><th></th><th>Robot-Voice (+)</th><th>Robot-Voice (-)</th><th>Total</th></tr><tr><td><strong>Test (+)</strong></td><td>99</td><td>90</td><td>189</td></tr><tr><td><strong>Test (-)</strong></td><td>1</td><td>810</td><td>811</td></tr><tr style="font-weight: bold;"><td>Total</td><td>100</td><td>900</td><td>1000</td></tr></table><strong>Calculations:</strong><br>• Sensitivity = 99 / 100 = 0.99<br>• Specificity = 810 / 900 = 0.90<br>• LR+ = 0.99 / 0.10 = 9.9<br>• LR- = 0.01 / 0.90 = 0.011` 
+        },
+        { 
+            question: `Dr. Aria uses a "Spore-Detector" to screen 1,000 desert hikers for "Cactus-Rash." Clinical history confirms that 400 of the hikers actually have the condition. The detector returns 440 positive results overall. However, Dr. Aria finds that 80 hikers who had Cactus-Rash tested negative. <br><br>Calculate the <strong>Sensitivity, Specificity, LR+, and LR-</strong> of the Spore-Detector.`, 
+            options: ["Sens: 85%, Spec: 75%, LR+: 3.4, LR-: 0.20", "Sens: 80%, Spec: 80%, LR+: 4.0, LR-: 0.25", "Sens: 75%, Spec: 85%, LR+: 5.0, LR-: 0.29", "Sens: 90%, Spec: 80%, LR+: 4.5, LR-: 0.13"], 
+            correctIndex: 1, 
+            explanation: `<strong>Correct Answer: Sens: 80%, Spec: 80%, LR+: 4.0, LR-: 0.25</strong><br><br><strong>Extracted Data:</strong><br>• Total = 1000<br>• Sick = 400 (So Healthy = 600).<br>• Test Pos = 440.<br>• False Negatives = 80.<br>• True Positives = 400 - 80 = 320.<br>• False Positives = 440 - 320 = 120.<br>• True Negatives = 600 - 120 = 480.<br><table><tr><th></th><th>Cactus-Rash (+)</th><th>Cactus-Rash (-)</th><th>Total</th></tr><tr><td><strong>Test (+)</strong></td><td>320</td><td>120</td><td>440</td></tr><tr><td><strong>Test (-)</strong></td><td>80</td><td>480</td><td>560</td></tr><tr style="font-weight: bold;"><td>Total</td><td>400</td><td>600</td><td>1000</td></tr></table><strong>Calculations:</strong><br>• Sensitivity = 320 / 400 = 0.80<br>• Specificity = 480 / 600 = 0.80<br>• LR+ = 0.80 / 0.20 = 4.0<br>• LR- = 0.20 / 0.80 = 0.25` 
+        }
+    ];
+
+    let currentQuestionIndex = 0;
+    let score = 0;
+    let questionsAnswered = 0;
+    let randomizedQuestions = [];
+
+    function shuffleArray(array) {
+        let shuffled = array.slice();
+        for (let i = shuffled.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+        }
+        return shuffled;
+    }
+
+    function startTest() {
+        randomizedQuestions = shuffleArray(questionsData);
+        loadQuestion();
+    }
+
+    function loadQuestion() {
+        if (currentQuestionIndex >= randomizedQuestions.length) {
+            endTest();
+            return;
+        }
+        const q = randomizedQuestions[currentQuestionIndex];
+        document.getElementById('question-number').innerText = `Question ${currentQuestionIndex + 1} of ${randomizedQuestions.length}`;
+        document.getElementById('question-text').innerHTML = q.question;
+        const optionsDiv = document.getElementById('options');
+        optionsDiv.innerHTML = ''; 
+        q.options.forEach((optText, index) => {
+            const btn = document.createElement('button');
+            btn.className = 'option-btn';
+            btn.innerHTML = optText;
+            btn.onclick = () => checkAnswer(index, btn);
+            optionsDiv.appendChild(btn);
+        });
+        document.getElementById('feedback-container').style.display = 'none';
+        document.getElementById('next-btn').style.display = 'none';
+    }
+
+    function checkAnswer(selectedIndex, btnElement) {
+        const q = randomizedQuestions[currentQuestionIndex];
+        const allBtns = document.querySelectorAll('.option-btn');
+        allBtns.forEach(btn => btn.disabled = true);
+        if (selectedIndex === q.correctIndex) {
+            btnElement.classList.add('correct');
+            score++;
+        } else {
+            btnElement.classList.add('wrong');
+            allBtns[q.correctIndex].classList.add('correct');
+        }
+        questionsAnswered++;
+        document.getElementById('score').innerText = score;
+        document.getElementById('total-answered').innerText = questionsAnswered;
+        const feedbackDiv = document.getElementById('feedback-container');
+        feedbackDiv.innerHTML = q.explanation;
+        feedbackDiv.style.display = 'block';
+        document.getElementById('next-btn').style.display = 'block';
+    }
+
+    function nextQuestion() {
+        currentQuestionIndex++;
+        loadQuestion();
+    }
+
+    function endTest() {
+        document.getElementById('quiz-screen').style.display = 'none';
+        document.getElementById('results-screen').style.display = 'block';
+        let percentage = 0;
+        if (questionsAnswered > 0) {
+            percentage = Math.round((score / questionsAnswered) * 100);
+        }
+        document.getElementById('final-total').innerText = questionsAnswered;
+        document.getElementById('final-score').innerText = percentage;
+    }
+
+    window.onload = startTest;
+</script>
+</body>
+</html>
